@@ -463,6 +463,107 @@ app.get('/api/heartbeat', auth(false), (req, res) => {
     });
 });
 
+// === Обратная связь «Обратиться к технологу» ===
+// Диалог «пользователь ↔ технолог (главный администратор)».
+const FEEDBACK_MAX_LEN = 2000;
+
+function feedbackUserUnread(userId) {
+    return db.prepare(
+        "SELECT COUNT(*) AS c FROM feedback_messages WHERE user_id=? AND sender_role='admin' AND read_by_user=0"
+    ).get(userId).c;
+}
+
+function feedbackAdminUnread() {
+    return db.prepare(
+        "SELECT COUNT(*) AS c FROM feedback_messages WHERE sender_role='user' AND read_by_admin=0"
+    ).get().c;
+}
+
+function feedbackRow(r) {
+    return {
+        id: r.id,
+        body: r.body,
+        senderRole: r.sender_role,
+        senderId: r.sender_id,
+        createdAt: r.created_at
+    };
+}
+
+// Счётчики непрочитанных для виджета
+app.get('/api/feedback/unread', auth(), (req, res) => {
+    const isAdmin = req.user.role === 'admin';
+    res.json({
+        user: isAdmin ? 0 : feedbackUserUnread(req.user.id),
+        admin: isAdmin ? feedbackAdminUnread() : 0
+    });
+});
+
+// Сообщения диалога: пользователь видит свой, администратор — диалог указанного пользователя
+app.get('/api/feedback/messages', auth(), (req, res) => {
+    if (req.user.role === 'admin') {
+        const userId = parseInt(req.query.user, 10);
+        if (!userId) return res.status(400).json({ error: 'Укажите user' });
+        const target = db.prepare('SELECT id, name, username FROM users WHERE id=? AND active=1').get(userId);
+        if (!target) return res.status(404).json({ error: 'Пользователь не найден' });
+
+        const rows = db.prepare('SELECT * FROM feedback_messages WHERE user_id=? ORDER BY id').all(userId);
+        db.prepare("UPDATE feedback_messages SET read_by_admin=1 WHERE user_id=? AND sender_role='user' AND read_by_admin=0").run(userId);
+
+        return res.json({
+            user: { id: target.id, name: target.name, username: target.username },
+            messages: rows.map(feedbackRow)
+        });
+    }
+
+    const rows = db.prepare('SELECT * FROM feedback_messages WHERE user_id=? ORDER BY id').all(req.user.id);
+    db.prepare("UPDATE feedback_messages SET read_by_user=1 WHERE user_id=? AND sender_role='admin' AND read_by_user=0").run(req.user.id);
+
+    res.json({
+        user: { id: req.user.id, name: req.user.name, username: req.user.username },
+        messages: rows.map(feedbackRow)
+    });
+});
+
+// Отправка сообщения
+app.post('/api/feedback/messages', auth(), (req, res) => {
+    let text = req.body && req.body.text != null ? String(req.body.text).trim() : '';
+    if (!text) return res.status(400).json({ error: 'Введите сообщение' });
+    if (text.length > FEEDBACK_MAX_LEN) text = text.slice(0, FEEDBACK_MAX_LEN);
+
+    if (req.user.role === 'admin') {
+        const userId = parseInt(req.body && req.body.user, 10);
+        if (!userId) return res.status(400).json({ error: 'Укажите user' });
+        const target = db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(userId);
+        if (!target) return res.status(404).json({ error: 'Пользователь не найден' });
+
+        db.prepare(`INSERT INTO feedback_messages (user_id, sender_id, sender_role, body, read_by_user, read_by_admin)
+                    VALUES (?, ?, 'admin', ?, 0, 1)`).run(userId, req.user.id, text);
+        return res.json({ ok: true });
+    }
+
+    db.prepare(`INSERT INTO feedback_messages (user_id, sender_id, sender_role, body, read_by_user, read_by_admin)
+                VALUES (?, ?, 'user', ?, 1, 0)`).run(req.user.id, req.user.id, text);
+    res.json({ ok: true });
+});
+
+// Список диалогов для администратора: имя пользователя, последнее сообщение, непрочитанные
+app.get('/api/feedback/chats', auth(true, ['admin']), (req, res) => {
+    const rows = db.prepare(`
+        SELECT fm.user_id,
+               u.name AS user_name,
+               u.username,
+               (SELECT body       FROM feedback_messages m WHERE m.user_id = fm.user_id ORDER BY m.id DESC LIMIT 1) AS last_body,
+               (SELECT created_at FROM feedback_messages m WHERE m.user_id = fm.user_id ORDER BY m.id DESC LIMIT 1) AS last_at,
+               SUM(CASE WHEN fm.sender_role='user' AND fm.read_by_admin=0 THEN 1 ELSE 0 END) AS unread
+        FROM feedback_messages fm
+        INNER JOIN users u ON u.id = fm.user_id AND u.active = 1
+        GROUP BY fm.user_id
+        ORDER BY MAX(fm.id) DESC
+    `).all();
+
+    res.json({ chats: rows });
+});
+
 // === Статика ===
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
