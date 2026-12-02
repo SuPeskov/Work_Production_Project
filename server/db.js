@@ -59,6 +59,21 @@ CREATE TABLE IF NOT EXISTS read_log (
 );
 CREATE INDEX IF NOT EXISTS idx_read_user ON read_log(user_id);
 CREATE INDEX IF NOT EXISTS idx_read_op   ON read_log(op_id, version);
+
+-- Обратная связь: чат пользователя с технологом (главным администратором).
+-- Каждый пользователь имеет один диалог; сообщения хранятся с флагами прочтения.
+CREATE TABLE IF NOT EXISTS feedback_messages (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id),   -- владелец диалога
+  sender_id     INTEGER NOT NULL,                        -- автор сообщения (user или admin)
+  sender_role   TEXT NOT NULL CHECK (sender_role IN ('user','admin')),
+  body          TEXT NOT NULL,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  read_by_user  INTEGER NOT NULL DEFAULT 0,
+  read_by_admin INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback_messages(user_id, id);
+CREATE INDEX IF NOT EXISTS idx_feedback_unread_admin ON feedback_messages(read_by_admin, sender_role);
 `);
 
 // Безопасно добавляем поле только если его нет (для старых версий БД)
