@@ -89,12 +89,9 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json());
 app.use(cookieParser());
 
-<<<<<<< HEAD
-=======
 // (маршрут /api/doc удалён: техкарты открываются по персональным ссылкам /i/ Яндекс.Диска)
 
 
->>>>>>> 5848d7f892363608353d7957470831fe9e613d70
 // === Middleware: Аутентификация с проверкой уникальной сессии ===
 function auth(required = true, roles = null) {
     return (req, res, next) => {

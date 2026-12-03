@@ -13,10 +13,10 @@
  *
  * Ошибки (код возврата 1) — то, что видит пользователь: готовая операция без
  * страницы, расхождение data-op-id/data-op-version, операция без ссылки в
- * списке раздела, ссылка на отсутствующую техкарту PDF, устаревший индекс.
+ * списке раздела, устаревший индекс.
  *
  * Предупреждения — черновики в списках разделов без страниц (у администратора
- * дают 404) и PDF, не привязанные ни к одной операции.
+ * дают 404) и ссылки на техкарты, ведущие не на файл Яндекс.Диска.
  *
  * Справка (не влияет на код возврата) — фото шагов, которых ещё нет: так и
  * задумано, страница заполняется текстом заранее, а снимки докладываются позже;
@@ -29,7 +29,6 @@ const path = require('path');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const KB_JS_PATH = path.join(PUBLIC_DIR, 'js', 'kb.js');
 const OPS_DIR = path.join(PUBLIC_DIR, 'pages', 'operations');
-const DOCS_DIR = path.join(PUBLIC_DIR, 'assets', 'docs');
 const INDEX_PATH = path.join(PUBLIC_DIR, 'js', 'search-index.json');
 
 const errors = [];
@@ -83,7 +82,7 @@ if (dupIds.length) err(`реестр: дубли id — ${dupIds.join(', ')}`);
 // --- 2. страницы операций -------------------------------------------------
 const pageFiles = fs.readdirSync(OPS_DIR).filter(f => f.endsWith('.html'));
 const pageIds = new Set(pageFiles.map(f => f.replace(/\.html$/, '')));
-const usedPdfs = new Set();
+const docLinks = new Set();
 const imagesMissing = [];
 const imagesForeign = [];
 
@@ -109,11 +108,18 @@ for (const op of operations) {
     err(`${op.id}: data-op-version="${verMatch[1]}" ≠ version=${op.version} в реестре`);
   }
 
-  // техкарты
-  for (const m of live.matchAll(/assets\/docs\/([^"'()]+\.pdf)/g)) {
-    const name = decodeURI(m[1]);
-    usedPdfs.add(name);
-    if (!fs.existsSync(path.join(DOCS_DIR, name))) err(`${op.id}: ссылка на отсутствующий PDF «${name}»`);
+  // техкарты: локальных PDF в репозитории нет, в страницах — внешние ссылки
+  // (файл Яндекс.Диска, видео и т. п.). Ссылка на папку Диска запрещена:
+  // из неё видно всё содержимое папки.
+  for (const tag of live.match(/<a\b[^>]*>/g) || []) {
+    if (!/class="[^"]*\bdoc-link\b/.test(tag)) continue;
+    const href = (tag.match(/href="([^"]+)"/) || [])[1] || '';
+    docLinks.add(href);
+    if (/^https:\/\/disk(\.360)?\.yandex\.ru\/d\//.test(href)) {
+      warn(`${op.id}: ссылка на папку Диска вместо файла «${href}»`);
+    } else if (/assets\/docs\//.test(href)) {
+      err(`${op.id}: ссылка на локальный PDF «${href}» — папка assets/docs удалена`);
+    }
   }
 
   // фото шагов
@@ -189,12 +195,9 @@ if (!fs.existsSync(INDEX_PATH)) {
   notices.push(`Индекс: ${docs.length} документов (${idxOpIds.size} операций + ${idxSectionIds.size} разделов), собран ${idx.generatedAt || 'без метки'}`);
 }
 
-// --- 5. PDF и фото --------------------------------------------------------
-const pdfFiles = fs.existsSync(DOCS_DIR)
-  ? fs.readdirSync(DOCS_DIR).filter(f => f.toLowerCase().endsWith('.pdf'))
-  : [];
-const unusedPdfs = pdfFiles.filter(f => !usedPdfs.has(f));
-if (unusedPdfs.length) warn(`PDF не привязаны ни к одной операции: ${unusedPdfs.length}`);
+// --- 5. Техкарты и фото ---------------------------------------------------
+// Техкарты лежат на Яндекс.Диске, локальная папка public/assets/docs удалена.
+// Ссылки на папку вместо файла и ссылки не на Диск — предупреждения (см. выше).
 
 // Фото шагов: ссылка проставляется в каждом шаге заранее, отсутствующий файл
 // скрывается скриптом hiding-empty-blocks.js — это штатное состояние заготовки,
@@ -216,7 +219,7 @@ console.log('📚 Аудит базы знаний\n');
 console.log(`   Операций в реестре: ${operations.length}  (ready: ${ready}, draft: ${operations.length - ready})`);
 console.log(`   Разделов: ${sections.length}`);
 console.log(`   Страниц операций: ${pageIds.size - 1} (+ template)`);
-console.log(`   Техкарт PDF: ${pdfFiles.length}, привязано: ${usedPdfs.size}\n`);
+console.log(`   Техкарт на Яндекс.Диске: ${docLinks.size} ссылок\n`);
 
 for (const line of notices) console.log(`ℹ️  ${line}`);
 
