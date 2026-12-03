@@ -89,6 +89,9 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json());
 app.use(cookieParser());
 
+// === Документация ППР: редирект на актуальную ссылку файла в «02 - ППР» Яндекс.Диска ===
+app.get('/api/doc', require('./docs-route').handler);
+
 // === Middleware: Аутентификация с проверкой уникальной сессии ===
 function auth(required = true, roles = null) {
     return (req, res, next) => {
