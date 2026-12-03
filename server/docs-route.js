@@ -1,6 +1,8 @@
-// Редирект на актуальную ссылку файла в публичной папке «02 - ППР» Яндекс.Диска.
-// Нужен потому, что веб-интерфейс Диска не открывает файл по ссылке «папка + путь»
-// (авторизованного пользователя возвращает в корень папки).
+// Отдача техкарт из публичной папки «02 - ППР» Яндекс.Диска.
+// Файл проксируется через наш сервер: пользователь видит только PDF,
+// без интерфейса Диска и без возможности открыть содержимое папки.
+
+const { Readable } = require('stream');
 
 const PUBLIC_KEY = 'https://disk.360.yandex.ru/d/jPzCInVsOsU_2Q';
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -39,11 +41,35 @@ function handler(req, res) {
     if (!isValidDocPath(p)) {
         return res.status(400).type('text/plain; charset=utf-8').send('Некорректный путь к документу');
     }
-    return resolveDocHref(p)
-        .then(href => res.redirect(302, href))
+
+    const name = p.split('/').pop() || 'document.pdf';
+    const disposition = "inline; filename*=UTF-8''" + encodeURIComponent(name);
+
+    resolveDocHref(p)
+        .then(href => fetch(href, { headers: { 'User-Agent': 'scout-kb/1.0' } }))
+        .then(async upstream => {
+            if (!upstream.ok || !upstream.body) {
+                throw new Error('не удалось скачать файл (HTTP ' + upstream.status + ')');
+            }
+            res.status(200)
+                .set({
+                    'Content-Type': 'application/pdf',
+                    'Content-Disposition': disposition,
+                    'Cache-Control': 'private, max-age=300'
+                });
+            if (upstream.headers.get('content-length')) {
+                res.set('Content-Length', upstream.headers.get('content-length'));
+            }
+            Readable.fromWeb(upstream.body).pipe(res);
+        })
         .catch(err => {
-            console.warn('Яндекс.Диск: не удалось получить ссылку на', p, '-', err.message);
-            res.redirect(302, PUBLIC_KEY);
+            console.warn('Яндекс.Диск: не удалось отдать', p, '-', err.message);
+            if (!res.headersSent) {
+                res.status(502).type('text/plain; charset=utf-8')
+                    .send('Не удалось получить документ. Попробуйте позже.');
+            } else {
+                res.end();
+            }
         });
 }
 
