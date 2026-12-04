@@ -194,7 +194,7 @@ const KB_OPERATIONS = [
     { id: '3.4.7',  section: 'module', title: 'Монтаж и расключение РК',
     version: 1, status: 'draft',   url: 'pages/operations/3.4.7.html' },
     { id: '3.4.8',  section: 'module', title: 'Укладка греющего кабеля в наливном полу',
-    version: 1, status: 'ready',   url: 'pages/operations/3.4.8.html' },
+    version: 1, status: 'draft',   url: 'pages/operations/3.4.8.html' },
     { id: '3.4.9',  section: 'module', title: 'Монтаж терморегулятора',
     version: 1, status: 'ready',   url: 'pages/operations/3.4.9.html' },
     { id: '3.4.10',  section: 'module', title: 'Укладка теплого пола в жилом помещении',
