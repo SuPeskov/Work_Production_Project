@@ -388,8 +388,12 @@
             if (!userId) return;
             path += '?user=' + encodeURIComponent(userId);
         }
+        var requestedUser = userId;
         api(path).then(function (data) {
             if (!data || !dom) return;
+            // Ответ может прийти с опозданием: чат уже удалили или открыли другой диалог.
+            // Такой ответ игнорируем, иначе он вернёт заголовок и кнопку удалённого чата.
+            if (state.isAdmin && (state.view !== 'chat' || String(state.activeUserId) !== String(requestedUser))) return;
             state.messages = data.messages || [];
             if (state.isAdmin && data.user) {
                 state.activeUserName = data.user.name || state.activeUserName;
@@ -459,8 +463,12 @@
     }
 
     function loadChats() {
+        state.listRequestId = (state.listRequestId || 0) + 1;
+        var requestId = state.listRequestId;
         api('/api/feedback/chats').then(function (data) {
             if (!data || !dom) return;
+            if (state.view !== 'list') return;          // уже открыт диалог или другой экран
+            if (requestId !== state.listRequestId) return; // ответ устарел
             state.chats = data.chats || [];
             renderChats();
         }).catch(function (err) {
@@ -526,6 +534,7 @@
     function loadRecipients() {
         api('/api/feedback/recipients').then(function (data) {
             if (!data || !dom) return;
+            if (state.view !== 'recipients') return;
             state.recipients = data.recipients || [];
             renderRecipients();
         }).catch(function (err) {
