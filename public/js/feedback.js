@@ -36,11 +36,13 @@
         user: null,
         isAdmin: false,
         open: false,
-        view: 'thread',        // user: thread; admin: list | chat
+        view: 'thread',        // user: thread; admin: list | chat | recipients
         activeUserId: null,
         activeUserName: '',
+        activeUserDeleted: false,
         messages: [],
         chats: [],
+        recipients: [],
         sending: false,
         badgeTimer: null,
         openTimer: null,
@@ -143,8 +145,15 @@
         collapseBtn.type = 'button';
         collapseBtn.title = 'Свернуть окно';
 
+        // Админ может написать сотруднику первым, даже если переписки ещё не было
+        var newChatBtn = el('button', 'kbf-header-btn kbf-new-chat', '+');
+        newChatBtn.type = 'button';
+        newChatBtn.title = 'Написать сотруднику первым';
+        newChatBtn.hidden = true;
+
         header.appendChild(back);
         header.appendChild(titleBox);
+        header.appendChild(newChatBtn);
         header.appendChild(collapseBtn);
 
         var body = el('div', 'kbf-body');
@@ -162,9 +171,17 @@
         form.appendChild(sendBtn);
         form.hidden = true;
 
+        // Подвал для удалённого сотрудника: вместо поля ввода — решение админа
+        var actions = el('div', 'kbf-actions');
+        var deleteChatBtn = el('button', 'kbf-delete-chat', 'Удалить чат');
+        deleteChatBtn.type = 'button';
+        actions.appendChild(deleteChatBtn);
+        actions.hidden = true;
+
         panel.appendChild(header);
         panel.appendChild(body);
         panel.appendChild(form);
+        panel.appendChild(actions);
         root.appendChild(toggle);
         root.appendChild(panel);
         document.body.appendChild(root);
@@ -182,12 +199,17 @@
             body: body,
             form: form,
             input: input,
-            sendBtn: sendBtn
+            sendBtn: sendBtn,
+            newChatBtn: newChatBtn,
+            actions: actions,
+            deleteChatBtn: deleteChatBtn
         };
 
         toggle.addEventListener('click', openPanel);
         collapseBtn.addEventListener('click', function (e) { e.stopPropagation(); collapse(); });
         back.addEventListener('click', function (e) { e.stopPropagation(); showChats(); });
+        newChatBtn.addEventListener('click', function (e) { e.stopPropagation(); showRecipients(); });
+        deleteChatBtn.addEventListener('click', function (e) { e.stopPropagation(); deleteChat(); });
 
         header.addEventListener('click', function (e) {
             if (e.target.closest('button')) return;
@@ -253,7 +275,9 @@
         refreshBadge();
         if (state.isAdmin) {
             if (state.view === 'chat' && state.activeUserId) {
-                showThread(state.activeUserId, state.activeUserName);
+                showThread(state.activeUserId, state.activeUserName, state.activeUserDeleted);
+            } else if (state.view === 'recipients') {
+                showRecipients();
             } else {
                 showChats();
             }
@@ -277,6 +301,7 @@
             if (!state.open) return;
             if (state.isAdmin) {
                 if (state.view === 'chat' && state.activeUserId) loadThread(state.activeUserId);
+                else if (state.view === 'recipients') loadRecipients();
                 else loadChats();
             } else {
                 loadThread();
@@ -315,16 +340,19 @@
     }
 
     // ---------- Диалог пользователя ----------
-    function showThread(userId, userName) {
+    function showThread(userId, userName, deleted) {
         if (state.isAdmin) {
             if (!userId) return;
             state.view = 'chat';
             state.activeUserId = userId;
             state.activeUserName = userName || '';
+            state.activeUserDeleted = !!deleted;
             dom.back.hidden = false;
             dom.title.textContent = userName || 'Диалог';
-            dom.subtitle.textContent = 'Обращение пользователя';
-            dom.form.hidden = false;
+            dom.subtitle.textContent = deleted ? 'Сотрудник удалён из базы' : 'Обращение пользователя';
+            dom.form.hidden = !!deleted;
+            dom.actions.hidden = !deleted;
+            dom.newChatBtn.hidden = true;
             dom.input.placeholder = 'Ответьте пользователю…';
         } else {
             state.view = 'thread';
@@ -332,9 +360,26 @@
             dom.title.textContent = 'Технолог';
             dom.subtitle.textContent = 'Обратная связь';
             dom.form.hidden = false;
+            dom.actions.hidden = true;
+            dom.newChatBtn.hidden = true;
             dom.input.placeholder = 'Напишите сообщение технологу…';
         }
         loadThread(userId);
+    }
+
+    // Удалённый сотрудник: вместо поля ввода показываем решение админа
+    function setDeletedState(deleted) {
+        state.activeUserDeleted = !!deleted;
+        if (!dom || !state.isAdmin) return;
+        dom.form.hidden = !!deleted;
+        dom.actions.hidden = !deleted;
+        dom.newChatBtn.hidden = true;
+        if (deleted) {
+            dom.subtitle.textContent = 'Сотрудник удалён из базы';
+            dom.input.value = '';
+        } else {
+            dom.subtitle.textContent = 'Обращение пользователя';
+        }
     }
 
     function loadThread(userId) {
@@ -349,6 +394,7 @@
             if (state.isAdmin && data.user) {
                 state.activeUserName = data.user.name || state.activeUserName;
                 dom.title.textContent = state.activeUserName || 'Диалог';
+                setDeletedState(data.user.active === false);
             }
             renderMessages();
         }).catch(function (err) {
@@ -359,6 +405,12 @@
     function renderMessages() {
         var body = dom.body;
         body.innerHTML = '';
+
+        if (state.isAdmin && state.activeUserDeleted) {
+            body.appendChild(el('div', 'kbf-chat-deleted-note',
+                'Сотрудник удалён из базы. Переписка сохранена, отправлять сообщения нельзя — ' +
+                'решите, хранить её или удалить чат.'));
+        }
 
         if (!state.messages.length) {
             body.appendChild(el('div', 'kbf-empty',
@@ -396,10 +448,13 @@
         if (!state.isAdmin) return;
         state.view = 'list';
         state.activeUserId = null;
+        state.activeUserDeleted = false;
         dom.back.hidden = true;
         dom.title.textContent = 'Обращения';
         dom.subtitle.textContent = 'Диалоги пользователей';
         dom.form.hidden = true;
+        dom.actions.hidden = true;
+        dom.newChatBtn.hidden = false;
         loadChats();
     }
 
@@ -423,15 +478,18 @@
         }
 
         state.chats.forEach(function (c) {
-            var item = el('button', 'kbf-chat-item');
+            var deleted = c.user_active === false;
+            var item = el('button', 'kbf-chat-item' + (deleted ? ' kbf-chat-item-deleted' : ''));
             item.type = 'button';
 
             var name = c.user_name || c.username || 'Пользователь';
-            item.appendChild(el('div', 'kbf-avatar', (name.charAt(0) || '?').toUpperCase()));
+            item.appendChild(el('div', 'kbf-avatar', deleted ? '✕' : (name.charAt(0) || '?').toUpperCase()));
 
             var main = el('div', 'kbf-chat-main');
-            main.appendChild(el('div', 'kbf-chat-name', name));
-            var preview = c.last_body ? String(c.last_body).replace(/\s+/g, ' ') : '';
+            main.appendChild(el('div', 'kbf-chat-name', deleted ? name + ' — удалён' : name));
+            var preview = deleted
+                ? 'Сотрудник удалён. Хранить переписку или удалить чат?'
+                : (c.last_body ? String(c.last_body).replace(/\s+/g, ' ') : '');
             main.appendChild(el('div', 'kbf-chat-preview', preview.length > 60 ? preview.slice(0, 60) + '…' : preview));
             item.appendChild(main);
 
@@ -444,10 +502,104 @@
             item.appendChild(side);
 
             item.addEventListener('click', function () {
-                showThread(c.user_id, name);
+                showThread(c.user_id, name, deleted);
             });
             body.appendChild(item);
         });
+    }
+
+    // ---------- Новый чат: админ пишет сотруднику первым ----------
+    function showRecipients() {
+        if (!state.isAdmin) return;
+        state.view = 'recipients';
+        state.activeUserId = null;
+        state.activeUserDeleted = false;
+        dom.back.hidden = false;
+        dom.title.textContent = 'Новый чат';
+        dom.subtitle.textContent = 'Кому написать';
+        dom.form.hidden = true;
+        dom.actions.hidden = true;
+        dom.newChatBtn.hidden = true;
+        loadRecipients();
+    }
+
+    function loadRecipients() {
+        api('/api/feedback/recipients').then(function (data) {
+            if (!data || !dom) return;
+            state.recipients = data.recipients || [];
+            renderRecipients();
+        }).catch(function (err) {
+            console.warn('feedback: не удалось загрузить список сотрудников', err);
+        });
+    }
+
+    function renderRecipients() {
+        var body = dom.body;
+        body.innerHTML = '';
+
+        var free = state.recipients.filter(function (r) { return !r.hasChat; });
+        if (!free.length) {
+            body.appendChild(el('div', 'kbf-empty',
+                'Все активные сотрудники уже есть в истории переписки. ' +
+                'Новый чат появится, когда сотрудник напишет первым.'));
+            return;
+        }
+
+        var search = el('input', 'kbf-search');
+        search.type = 'search';
+        search.placeholder = 'Поиск по имени или логину';
+
+        var list = el('div', 'kbf-recipient-list');
+        body.appendChild(search);
+        body.appendChild(list);
+
+        function draw() {
+            var q = (search.value || '').trim().toLowerCase();
+            list.innerHTML = '';
+            free.filter(function (r) {
+                if (!q) return true;
+                return (r.name || '').toLowerCase().indexOf(q) >= 0 ||
+                       (r.username || '').toLowerCase().indexOf(q) >= 0;
+            }).forEach(function (r) {
+                var item = el('button', 'kbf-chat-item');
+                item.type = 'button';
+                var name = r.name || r.username || 'Сотрудник';
+                item.appendChild(el('div', 'kbf-avatar', (name.charAt(0) || '?').toUpperCase()));
+
+                var main = el('div', 'kbf-chat-main');
+                main.appendChild(el('div', 'kbf-chat-name', name));
+                main.appendChild(el('div', 'kbf-chat-preview', r.username || ''));
+                item.appendChild(main);
+
+                item.addEventListener('click', function () {
+                    showThread(r.id, name, false);
+                });
+                list.appendChild(item);
+            });
+            if (!list.children.length) {
+                list.appendChild(el('div', 'kbf-empty', 'Никого не нашли.'));
+            }
+        }
+
+        search.addEventListener('input', draw);
+        draw();
+    }
+
+    function deleteChat() {
+        if (!state.isAdmin || !state.activeUserId) return;
+        var name = state.activeUserName || 'сотрудником';
+        if (!window.confirm('Удалить переписку с ' + name + '? Сообщения будут удалены безвозвратно.')) return;
+
+        api('/api/feedback/chats/' + encodeURIComponent(state.activeUserId), { method: 'DELETE' })
+            .then(function () {
+                state.activeUserId = null;
+                state.activeUserDeleted = false;
+                showChats();
+                refreshBadge();
+            })
+            .catch(function (err) {
+                alert('Не удалось удалить чат: ' + (err.message || 'ошибка сети'));
+            });
     }
 
     // ---------- Отправка ----------
@@ -475,6 +627,8 @@
             refreshBadge();
         }).catch(function (err) {
             alert('Не удалось отправить сообщение: ' + (err.message || 'ошибка сети'));
+            // Сотрудника могли удалить между открытием чата и отправкой — перечитаем состояние
+            if (state.isAdmin && state.activeUserId) loadThread(state.activeUserId);
         }).then(function () {
             state.sending = false;
             dom.sendBtn.disabled = false;

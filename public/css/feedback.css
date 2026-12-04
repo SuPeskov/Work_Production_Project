@@ -188,6 +188,61 @@
     text-align: center;
 }
 
+/* Чат удалённого сотрудника: админ решает — хранить или удалить */
+.kbf-chat-item-deleted {
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+.kbf-chat-item-deleted:hover { border-color: #dc2626; background: #fee2e2; }
+.kbf-chat-item-deleted .kbf-avatar { background: #fee2e2; color: #b91c1c; }
+.kbf-chat-item-deleted .kbf-chat-name { color: #b91c1c; }
+.kbf-chat-item-deleted .kbf-chat-preview { color: #dc2626; }
+.kbf-chat-deleted-note {
+    margin-bottom: 12px;
+    padding: 9px 11px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+/* Кнопка «Удалить чат» вместо поля ввода */
+.kbf-actions {
+    padding: 10px;
+    border-top: 1px solid #e2e8f0;
+    background: #fff;
+}
+.kbf-actions[hidden] { display: none !important; }
+.kbf-delete-chat {
+    width: 100%;
+    padding: 11px 14px;
+    border: none;
+    border-radius: 12px;
+    background: #dc2626;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.kbf-delete-chat:hover { background: #b91c1c; }
+
+/* Список получателей для нового чата */
+.kbf-search {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font: inherit;
+    color: #0f172a;
+    outline: none;
+    box-sizing: border-box;
+}
+.kbf-search:focus { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .15); }
+.kbf-recipient-list .kbf-chat-item { margin-bottom: 8px; }
+
 /* Поле ввода */
 .kbf-composer {
     display: flex;

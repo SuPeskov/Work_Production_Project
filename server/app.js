@@ -469,6 +469,24 @@ app.get('/api/heartbeat', auth(false), (req, res) => {
 // === Обратная связь «Обратиться к технологу» ===
 // Диалог «пользователь ↔ технолог (главный администратор)».
 const FEEDBACK_MAX_LEN = 2000;
+// Чат — обратная связь, а не деловая переписка: сообщения храним 30 дней.
+const FEEDBACK_TTL_DAYS = 30;
+
+// Удаление сообщений старше срока хранения (при старте и по таймеру).
+function feedbackCleanup() {
+    try {
+        const info = db.prepare(
+            `DELETE FROM feedback_messages WHERE created_at < datetime('now', '-${FEEDBACK_TTL_DAYS} days')`
+        ).run();
+        if (info.changes) {
+            console.log(`[FEEDBACK] Удалено сообщений старше ${FEEDBACK_TTL_DAYS} дней: ${info.changes}`);
+        }
+        return info.changes;
+    } catch (e) {
+        console.error('[FEEDBACK] Ошибка очистки старых сообщений:', e.message);
+        return 0;
+    }
+}
 
 function feedbackUserUnread(userId) {
     return db.prepare(
@@ -506,14 +524,21 @@ app.get('/api/feedback/messages', auth(), (req, res) => {
     if (req.user.role === 'admin') {
         const userId = parseInt(req.query.user, 10);
         if (!userId) return res.status(400).json({ error: 'Укажите user' });
-        const target = db.prepare('SELECT id, name, username FROM users WHERE id=? AND active=1').get(userId);
+        // Удалённого сотрудника тоже показываем: переписка хранится, пока админ не решит удалить.
+        const target = db.prepare('SELECT id, name, username, active, deleted_at FROM users WHERE id=?').get(userId);
         if (!target) return res.status(404).json({ error: 'Пользователь не найден' });
 
         const rows = db.prepare('SELECT * FROM feedback_messages WHERE user_id=? ORDER BY id').all(userId);
         db.prepare("UPDATE feedback_messages SET read_by_admin=1 WHERE user_id=? AND sender_role='user' AND read_by_admin=0").run(userId);
 
         return res.json({
-            user: { id: target.id, name: target.name, username: target.username },
+            user: {
+                id: target.id,
+                name: target.name,
+                username: target.username,
+                active: target.active === 1,
+                deletedAt: target.deleted_at || null
+            },
             messages: rows.map(feedbackRow)
         });
     }
@@ -536,8 +561,11 @@ app.post('/api/feedback/messages', auth(), (req, res) => {
     if (req.user.role === 'admin') {
         const userId = parseInt(req.body && req.body.user, 10);
         if (!userId) return res.status(400).json({ error: 'Укажите user' });
-        const target = db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(userId);
+        const target = db.prepare('SELECT id, active FROM users WHERE id=?').get(userId);
         if (!target) return res.status(404).json({ error: 'Пользователь не найден' });
+        if (target.active !== 1) {
+            return res.status(409).json({ error: 'Сотрудник удалён из базы — писать в этот чат нельзя, только удалить' });
+        }
 
         db.prepare(`INSERT INTO feedback_messages (user_id, sender_id, sender_role, body, read_by_user, read_by_admin)
                     VALUES (?, ?, 'admin', ?, 0, 1)`).run(userId, req.user.id, text);
@@ -549,22 +577,69 @@ app.post('/api/feedback/messages', auth(), (req, res) => {
     res.json({ ok: true });
 });
 
-// Список диалогов для администратора: имя пользователя, последнее сообщение, непрочитанные
+// Список диалогов для администратора: имя пользователя, последнее сообщение, непрочитанные.
+// Диалоги удалённых сотрудников остаются в списке (user_active = 0), чтобы админ мог
+// решить: хранить переписку или удалить её.
 app.get('/api/feedback/chats', auth(true, ['admin']), (req, res) => {
     const rows = db.prepare(`
         SELECT fm.user_id,
                u.name AS user_name,
                u.username,
+               COALESCE(u.active, 0) AS user_active,
+               u.deleted_at,
                (SELECT body       FROM feedback_messages m WHERE m.user_id = fm.user_id ORDER BY m.id DESC LIMIT 1) AS last_body,
                (SELECT created_at FROM feedback_messages m WHERE m.user_id = fm.user_id ORDER BY m.id DESC LIMIT 1) AS last_at,
                SUM(CASE WHEN fm.sender_role='user' AND fm.read_by_admin=0 THEN 1 ELSE 0 END) AS unread
         FROM feedback_messages fm
-        INNER JOIN users u ON u.id = fm.user_id AND u.active = 1
+        LEFT JOIN users u ON u.id = fm.user_id
         GROUP BY fm.user_id
         ORDER BY MAX(fm.id) DESC
     `).all();
 
-    res.json({ chats: rows });
+    res.json({
+        chats: rows.map(r => ({
+            user_id: r.user_id,
+            user_name: r.user_name,
+            username: r.username,
+            user_active: r.user_active === 1,
+            deleted_at: r.deleted_at || null,
+            last_body: r.last_body,
+            last_at: r.last_at,
+            unread: r.unread
+        }))
+    });
+});
+
+// Кому админ может написать первым: активные сотрудники без администраторов.
+// has_chat показывает, есть ли уже переписка (в истории такие не нужны).
+app.get('/api/feedback/recipients', auth(true, ['admin']), (req, res) => {
+    const rows = db.prepare(`
+        SELECT u.id, u.name, u.username, u.role,
+               EXISTS(SELECT 1 FROM feedback_messages m WHERE m.user_id = u.id) AS has_chat
+        FROM users u
+        WHERE u.active = 1 AND u.role <> 'admin'
+        ORDER BY u.name COLLATE NOCASE
+    `).all();
+
+    res.json({
+        recipients: rows.map(r => ({
+            id: r.id,
+            name: r.name,
+            username: r.username,
+            role: r.role,
+            hasChat: r.has_chat === 1
+        }))
+    });
+});
+
+// Удаление переписки с пользователем (админ принимает решение по удалённому сотруднику)
+app.delete('/api/feedback/chats/:user', auth(true, ['admin']), (req, res) => {
+    const userId = parseInt(req.params.user, 10);
+    if (!userId) return res.status(400).json({ error: 'Некорректный пользователь' });
+
+    const info = db.prepare('DELETE FROM feedback_messages WHERE user_id=?').run(userId);
+    console.log(`[FEEDBACK] ${req.user.username} удалил чат пользователя #${userId} (${info.changes} сообщений)`);
+    res.json({ ok: true, deleted: info.changes });
 });
 
 // === Статика ===
@@ -591,5 +666,11 @@ setInterval(() => {
         console.error('[CLEANUP] Ошибка очистки сессий:', e.message);
     }
 }, 5 * 60 * 1000); // Проверка каждые 5 минут
+
+// === СРОК ХРАНЕНИЯ ЧАТА: 30 ДНЕЙ ===
+// Чат — канал обратной связи, а не деловая переписка, поэтому старые сообщения
+// удаляются автоматически. Чистим при старте и каждые 6 часов.
+feedbackCleanup();
+setInterval(feedbackCleanup, 6 * 60 * 60 * 1000);
 
 app.listen(PORT, '127.0.0.1', () => console.log(`KB server: http://127.0.0.1:${PORT}`));
