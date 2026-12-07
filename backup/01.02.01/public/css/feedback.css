@@ -1,0 +1,295 @@
+/* Виджет обратной связи «Обратиться к технологу» / «Обращения» */
+#kbf-root {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 9990;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+/* Свёрнутая кнопка */
+.kbf-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 999px;
+    background: #15803d;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .2);
+    transition: background .15s ease, transform .15s ease;
+}
+.kbf-toggle:hover { background: #166534; transform: translateY(-1px); }
+.kbf-toggle svg { flex-shrink: 0; }
+.kbf-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+.kbf-badge[hidden] { display: none !important; }
+
+/* Привлечение внимания при новом обращении/ответе */
+.kbf-toggle.kbf-pulse { animation: kbf-pulse 1s ease-out 3; }
+@keyframes kbf-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(22, 163, 74, .55); }
+    70%  { box-shadow: 0 0 0 16px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+
+/* Панель чата */
+.kbf-panel {
+    position: absolute;
+    left: 0;
+    right: auto;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    width: 380px;
+    max-width: calc(100vw - 24px);
+    height: 520px;
+    max-height: calc(100vh - 96px);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, .28);
+    overflow: hidden;
+    animation: kbf-in .18s ease-out;
+}
+.kbf-panel[hidden] { display: none !important; }
+@keyframes kbf-in {
+    from { opacity: 0; transform: translateY(12px) scale(.98); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* Шапка панели (за неё можно свернуть мышкой/свайпом) */
+.kbf-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #15803d;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    touch-action: pan-y;
+}
+.kbf-header-title { flex: 1; min-width: 0; }
+.kbf-header-title strong { display: block; font-size: 15px; font-weight: 600; }
+.kbf-header-title small { display: block; font-size: 12px; opacity: .85; }
+.kbf-header-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.kbf-header-btn:hover { background: rgba(255, 255, 255, .28); }
+.kbf-header-btn[hidden] { display: none !important; }
+
+/* Список сообщений */
+.kbf-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    background: #f8fafc;
+    overscroll-behavior: contain;
+}
+.kbf-empty {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+    padding: 0 18px;
+}
+.kbf-day { text-align: center; color: #94a3b8; font-size: 12px; margin: 8px 0 12px; }
+.kbf-msg { display: flex; flex-direction: column; margin-bottom: 10px; max-width: 86%; }
+.kbf-msg-own { margin-left: auto; align-items: flex-end; }
+.kbf-msg-other { margin-right: auto; align-items: flex-start; }
+.kbf-msg-meta { font-size: 11px; color: #94a3b8; margin-bottom: 3px; }
+.kbf-bubble {
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.kbf-msg-own .kbf-bubble { background: #dcfce7; border-color: #bbf7d0; border-bottom-right-radius: 4px; }
+.kbf-msg-other .kbf-bubble { border-bottom-left-radius: 4px; }
+
+/* Список диалогов (администратор) */
+.kbf-chat-item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+}
+.kbf-chat-item:hover { border-color: #16a34a; background: #f0fdf4; }
+.kbf-avatar {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.kbf-chat-main { flex: 1; min-width: 0; }
+.kbf-chat-name { font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbf-chat-preview { color: #64748b; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbf-chat-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.kbf-chat-time { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+.kbf-chat-unread {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* Чат удалённого сотрудника: админ решает — хранить или удалить */
+.kbf-chat-item-deleted {
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+.kbf-chat-item-deleted:hover { border-color: #dc2626; background: #fee2e2; }
+.kbf-chat-item-deleted .kbf-avatar { background: #fee2e2; color: #b91c1c; }
+.kbf-chat-item-deleted .kbf-chat-name { color: #b91c1c; }
+.kbf-chat-item-deleted .kbf-chat-preview { color: #dc2626; }
+.kbf-chat-deleted-note {
+    margin-bottom: 12px;
+    padding: 9px 11px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+/* Кнопка «Удалить чат» вместо поля ввода */
+.kbf-actions {
+    padding: 10px;
+    border-top: 1px solid #e2e8f0;
+    background: #fff;
+}
+.kbf-actions[hidden] { display: none !important; }
+.kbf-delete-chat {
+    width: 100%;
+    padding: 11px 14px;
+    border: none;
+    border-radius: 12px;
+    background: #dc2626;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.kbf-delete-chat:hover { background: #b91c1c; }
+
+/* Список получателей для нового чата */
+.kbf-search {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font: inherit;
+    color: #0f172a;
+    outline: none;
+    box-sizing: border-box;
+}
+.kbf-search:focus { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .15); }
+.kbf-recipient-list .kbf-chat-item { margin-bottom: 8px; }
+
+/* Поле ввода */
+.kbf-composer {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    padding: 10px;
+    border-top: 1px solid #e2e8f0;
+    background: #fff;
+}
+.kbf-composer[hidden] { display: none !important; }
+.kbf-input {
+    flex: 1;
+    resize: none;
+    max-height: 96px;
+    min-height: 40px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    font: inherit;
+    color: #0f172a;
+    outline: none;
+}
+.kbf-input:focus { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .15); }
+.kbf-send {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 12px;
+    background: #15803d;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+}
+.kbf-send:hover { background: #166534; }
+.kbf-send:disabled { opacity: .55; cursor: default; }
+
+@media (max-width: 640px) {
+    #kbf-root { left: 8px; right: 8px; bottom: 8px; }
+    .kbf-panel {
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+        height: 72vh;
+        max-height: calc(100dvh - 24px);
+        border-radius: 16px 16px 12px 12px;
+    }
+    .kbf-toggle { padding: 11px 15px; font-size: 13px; }
+}
