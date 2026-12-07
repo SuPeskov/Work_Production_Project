@@ -93,39 +93,75 @@ app.use(cookieParser());
 
 
 // === Middleware: Аутентификация с проверкой уникальной сессии ===
+// Определяет состояние сессии и причину, по которой она недействительна:
+//   no_token      — cookie нет совсем;
+//   expired       — истёк срок JWT (12 часов);
+//   invalid_token — подпись/формат токена неверны;
+//   deleted       — учётная запись удалена или отключена;
+//   replaced      — под этим логином выполнен вход в другом месте (токен сменился);
+//   ended         — сеанс завершён: выход, кик администратора или простой.
+function sessionStatus(req) {
+    const token = req.cookies.kb_token;
+    if (!token) return { user: null, reason: 'no_token', username: null };
+
+    let payload = null;
+    try {
+        payload = jwt.verify(token, JWT_SECRET);
+    } catch (e) {
+        let username = null;
+        try {
+            const bad = jwt.decode(token);
+            if (bad && bad.uid) {
+                const row = db.prepare('SELECT username FROM users WHERE id=?').get(bad.uid);
+                username = row ? row.username : null;
+            }
+        } catch (_) { /* ignore */ }
+        return {
+            user: null,
+            reason: e && e.name === 'TokenExpiredError' ? 'expired' : 'invalid_token',
+            username
+        };
+    }
+
+    const rec = db.prepare(
+        'SELECT id, username, name, role, active, session_token, is_active_session FROM users WHERE id=?'
+    ).get(payload.uid);
+
+    if (!rec || rec.active !== 1) return { user: null, reason: 'deleted', username: rec ? rec.username : null };
+    if (rec.session_token !== payload.st) return { user: null, reason: 'replaced', username: rec.username };
+    if (!rec.is_active_session) return { user: null, reason: 'ended', username: rec.username };
+
+    return { user: rec, reason: null, username: rec.username };
+}
+
 function auth(required = true, roles = null) {
     return (req, res, next) => {
-        const token = req.cookies.kb_token;
-        let user = null;
-        
-        if (token) {
+        const status = sessionStatus(req);
+        const user = status.user;
+
+        // Просроченный или битый токен «отпускаем», чтобы человек мог войти заново:
+        // иначе флаг is_active_session держит вход и логин отвечает 409.
+        if (!user && (status.reason === 'expired' || status.reason === 'invalid_token')) {
             try {
-                const payload = jwt.verify(token, JWT_SECRET);
-                user = db.prepare('SELECT id, username, name, role, active, session_token, is_active_session FROM users WHERE id=? AND active=1').get(payload.uid);
-                
-                // КЛЮЧЕВАЯ ПРОВЕРКА: Токен должен совпадать + сессия должна быть активна
-                if (!user || user.session_token !== payload.st || !user.is_active_session) {
-                    user = null; 
-                    // Защита от зависания: сбрасываем флаг, если токен невалиден
-                    if (payload && payload.uid) {
-                        try { db.prepare('UPDATE users SET is_active_session=0 WHERE id=?').run(payload.uid); } catch(e) {}
-                    }
+                const decoded = jwt.decode(req.cookies.kb_token);
+                if (decoded && decoded.uid) {
+                    db.prepare('UPDATE users SET is_active_session=0 WHERE id=?').run(decoded.uid);
                 }
-            } catch (_) { 
-                // Попытка сбросить зависшую сессию при битом токене
-                try {
-                    const badPayload = jwt.decode(token);
-                    if(badPayload && badPayload.uid) {
-                        db.prepare('UPDATE users SET is_active_session=0 WHERE id=?').run(badPayload.uid);
-                    }
-                } catch(e) {}
-            }
+            } catch (_) { /* ignore */ }
         }
-        
-        if (!user && required) return res.status(401).json({ error: 'Требуется вход' });
+
+        if (!user && required) {
+            return res.status(401).json({
+                error: 'Требуется вход',
+                code: status.reason || 'unauthorized',
+                user: status.username || null
+            });
+        }
         if (user && roles && !roles.includes(user.role)) return res.status(403).json({ error: 'Нет прав' });
-        
+
         req.user = user;
+        req.authReason = status.reason || null;
+        req.authUsername = status.username || null;
         next();
     };
 }
@@ -440,28 +476,20 @@ statusMap[op.id] = {
 
 // Маршрут должен быть ДО статических файлов, но ПОСЛЕ middleware auth
 app.get('/api/heartbeat', auth(false), (req, res) => {
-    if (!req.user) return res.json({ active: false });
-
-    const token = req.cookies.kb_token;
-    let isValid = false;
-    
-    try {
-        const payload = jwt.verify(token, JWT_SECRET);
-        isValid = (payload.st === req.user.session_token);
-    } catch (e) { isValid = false; }
-
-    // Если токен валиден — ОБНОВЛЯЕМ время последнего пульса
-    if (isValid && req.user.is_active_session === 1) {
-        db.prepare('UPDATE users SET last_heartbeat = datetime(\'now\') WHERE id=?').run(req.user.id);
-    } 
-    // Если токен НЕвалиден — сбрасываем сессию
-    else if (req.user.is_active_session === 1) {
-        db.prepare('UPDATE users SET is_active_session=0, session_token=NULL WHERE id=?').run(req.user.id);
-        console.log(`[HEARTBEAT] Сессия ${req.user.username} сброшена (токен невалиден)`);
+    if (!req.user) {
+        // Возвращаем причину, чтобы клиент показал правильное окно.
+        return res.json({
+            active: false,
+            reason: req.authReason || 'ended',
+            user: req.authUsername || null
+        });
     }
 
-    res.json({ 
-        active: isValid && req.user.is_active_session === 1,
+    // Токен валиден — обновляем время последнего пульса
+    db.prepare("UPDATE users SET last_heartbeat = datetime('now') WHERE id=?").run(req.user.id);
+
+    res.json({
+        active: true,
         timestamp: new Date().toISOString()
     });
 });

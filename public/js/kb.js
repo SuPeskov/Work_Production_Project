@@ -733,12 +733,12 @@ async function checkSessionStatus() {
         
         if (!data.active) {
             console.warn('[HEARTBEAT] Сессия неактивна! Выполняется выход...');
-            if (typeof logout === 'function') {
-                await logout();
-            } else {
-                sessionStorage.removeItem('modular_house_session');
-                window.location.href = '/index.html?session_expired=1';
-            }
+            sessionStorage.removeItem('modular_house_session');
+            // Сервер сообщает причину — показываем соответствующее окно
+            const params = new URLSearchParams({ reason: data.reason || 'ended' });
+            if (data.user) params.set('user', data.user);
+            window.location.href = '/session-terminated.html?' + params.toString();
+            return;
         }
     } catch (error) {
         console.error('[HEARTBEAT] Ошибка проверки:', error);

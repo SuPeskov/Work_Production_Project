@@ -3,29 +3,152 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Внимание! Сессия завершена</title>
+    <title>Сессия завершена — СкаутХаус</title>
     <style>
-        body { font-family: 'Inter', sans-serif; background: #fef2f2; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
-        .alert-box { background: white; border-radius: 16px; padding: 48px; max-width: 560px; text-align: center; box-shadow: 0 10px 40px rgba(220, 38, 38, 0.15); border-top: 6px solid #dc2626; }
-        .icon { font-size: 64px; color: #dc2626; margin-bottom: 24px; line-height: 1; }
-        h1 { color: #991b1b; font-size: 28px; margin: 0 0 16px; }
-        p { color: #7f1d1d; font-size: 16px; line-height: 1.6; margin: 0 0 32px; }
-        .login-link { display: inline-block; background: #dc2626; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: background 0.2s; }
-        .login-link:hover { background: #b91c1c; }
+        :root {
+            --accent: #334155;
+            --soft: #f8fafc;
+            --title: #0f172a;
+            --text: #334155;
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background: var(--soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .alert-box {
+            background: #fff;
+            border-radius: 16px;
+            padding: 48px 44px;
+            max-width: 560px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(15, 23, 42, .12);
+            border-top: 6px solid var(--accent);
+        }
+        .icon { font-size: 64px; line-height: 1; margin-bottom: 24px; }
+        h1 { color: var(--title); font-size: 28px; margin: 0 0 16px; }
+        p { color: var(--text); font-size: 16px; line-height: 1.6; margin: 0 0 32px; }
+        .login-link {
+            display: inline-block;
+            background: var(--accent);
+            color: #fff;
+            padding: 14px 32px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: filter .2s;
+        }
+        .login-link:hover { filter: brightness(.9); }
     </style>
 </head>
-<body>
+<body data-reason="default">
     <div class="alert-box">
-        <div class="icon">⚠️</div>
-        <h1>Внимание!</h1>
-        <p id="message">Совершен новый вход под логином <strong>...</strong>.<br>Если это не ваше действие, немедленно сообщите Администратору.</p>
-        <a href="/index.html" class="login-link">На страницу входа</a>
+        <div class="icon" id="icon">🔑</div>
+        <h1 id="title">Требуется вход</h1>
+        <p id="message">Войдите в систему, чтобы продолжить работу.</p>
+        <a href="/index.html" class="login-link">На главную</a>
     </div>
+
     <script>
-        const params = new URLSearchParams(window.location.search);
-        const user = params.get('user');
-        if (user) document.getElementById('message').innerHTML = 
-            `Совершен новый вход под логином <strong>${user}</strong>.<br>Если это не ваше действие, немедленно сообщите Администратору.`;
+        (function () {
+            'use strict';
+
+            var params = new URLSearchParams(window.location.search);
+            var reason = params.get('reason') || 'default';
+            var user = params.get('user') || '';
+
+            function esc(value) {
+                return String(value).replace(/[&<>"']/g, function (c) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                });
+            }
+
+            var variants = {
+                // Под логином вошли в другом месте — старая сессия больше не действует
+                replaced: {
+                    icon: '⚠️',
+                    title: 'Внимание!',
+                    accent: '#dc2626',
+                    soft: '#fef2f2',
+                    titleColor: '#991b1b',
+                    textColor: '#7f1d1d',
+                    message: function (name) {
+                        var who = name
+                            ? 'Под логином <strong>' + esc(name) + '</strong> выполнен вход в другом месте — на другом устройстве или в другой вкладке.'
+                            : 'Под вашим логином выполнен вход в другом месте — на другом устройстве или в другой вкладке.';
+                        return who + '<br>Если это были не вы, немедленно сообщите администратору.';
+                    }
+                },
+                // Истёк срок действия токена (12 часов)
+                expired: {
+                    icon: '⏳',
+                    title: 'Сессия истекла',
+                    accent: '#d97706',
+                    soft: '#fffbeb',
+                    titleColor: '#92400e',
+                    textColor: '#78350f',
+                    message: function () {
+                        return 'Срок действия сессии (12 часов) закончился.<br>Войдите снова, чтобы продолжить работу.';
+                    }
+                },
+                // Выход, кик администратора или простой больше 10 минут
+                ended: {
+                    icon: '🔒',
+                    title: 'Сессия завершена',
+                    accent: '#475569',
+                    soft: '#f1f5f9',
+                    titleColor: '#1e293b',
+                    textColor: '#334155',
+                    message: function () {
+                        return 'Сеанс завершён: вы вышли из системы, администратор завершил сессию ' +
+                               'или она закрылась из-за простоя (10 минут без активности).<br>Войдите снова.';
+                    }
+                },
+                // Учётная запись удалена или отключена
+                deleted: {
+                    icon: '⛔',
+                    title: 'Учётная запись недоступна',
+                    accent: '#7f1d1d',
+                    soft: '#fee2e2',
+                    titleColor: '#7f1d1d',
+                    textColor: '#991b1b',
+                    message: function (name) {
+                        var who = name ? 'Учётная запись <strong>' + esc(name) + '</strong> удалена' : 'Ваша учётная запись удалена';
+                        return who + ' или отключена администратором.<br>Обратитесь к администратору базы знаний.';
+                    }
+                },
+                // Нет cookie, битый токен или неизвестная причина
+                default: {
+                    icon: '🔑',
+                    title: 'Требуется вход',
+                    accent: '#334155',
+                    soft: '#f8fafc',
+                    titleColor: '#0f172a',
+                    textColor: '#334155',
+                    message: function () {
+                        return 'Войдите в систему, чтобы продолжить работу.';
+                    }
+                }
+            };
+
+            var view = variants[reason] || variants.default;
+
+            document.body.setAttribute('data-reason', reason);
+            document.documentElement.style.setProperty('--accent', view.accent);
+            document.documentElement.style.setProperty('--soft', view.soft);
+            document.documentElement.style.setProperty('--title', view.titleColor);
+            document.documentElement.style.setProperty('--text', view.textColor);
+
+            document.title = view.title + ' — СкаутХаус';
+            document.getElementById('icon').textContent = view.icon;
+            document.getElementById('title').textContent = view.title;
+            document.getElementById('message').innerHTML = view.message(user);
+        })();
     </script>
     <script src="js/feedback.js" defer></script>
 </body>

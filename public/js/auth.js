@@ -55,7 +55,9 @@ function logout() {
     });
 }
 
-// === Перехватчик завершения сессии из-за нового входа ===
+// === Перехватчик завершения сессии ===
+// Сервер вместе с 401 присылает code (причину) и user (логин), поэтому окно
+// предупреждения показывает конкретный случай, а не всегда «новый вход».
 (function() {
     const originalFetch = window.fetch;
     window.fetch = async function(...args) {
@@ -66,17 +68,25 @@ function logout() {
             !window.location.pathname.includes('index.html') && 
             !window.location.pathname.includes('session-terminated')) {
             
-            // КРИТИЧЕСКИ ВАЖНО: Очищаем локальную сессию ПЕРЕД редиректом
-            // Иначе isAuthenticated() вернет true и вернет пользователя на дашборд
-            sessionStorage.removeItem(SESSION_KEY);
-            
+            // Логин читаем ДО очистки: иначе в предупреждении будет «пользователя»
+            let username = null;
             try {
                 const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '{}');
-                const username = session.username || 'пользователя';
-                window.location.href = `/session-terminated.html?user=${encodeURIComponent(username)}`;
-            } catch (e) {
-                window.location.href = '/session-terminated.html';
-            }
+                username = session.username || null;
+            } catch (e) { /* ignore */ }
+
+            let reason = 'ended';
+            try {
+                const data = await response.clone().json();
+                if (data && data.code) reason = data.code;
+                if (data && data.user) username = data.user;
+            } catch (e) { /* тело не JSON — оставляем причину по умолчанию */ }
+
+            sessionStorage.removeItem(SESSION_KEY);
+
+            const params = new URLSearchParams({ reason: reason });
+            if (username) params.set('user', username);
+            window.location.href = '/session-terminated.html?' + params.toString();
         }
         return response;
     };
