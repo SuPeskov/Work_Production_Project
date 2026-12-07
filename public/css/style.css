@@ -1117,21 +1117,22 @@ h1, h2, h3, h4, h5, h6 {
     border-color: var(--primary);
 }
 
-/* Подсветка техкарты, на которую пришли по QR: пульсация фоном */
+/* Подсветка техкарты, на которую пришли по QR: пульсация фоном.
+   step-end держит цвет до следующей точки, поэтому фон меняется каждые 0,5 с. */
 @keyframes qr-doc-pulse {
-    from {
+    0%, 49.9% {
         background: #ffedd5;
         border-color: #f97316;
         box-shadow: 0 0 0 3px rgba(249, 115, 22, .25);
     }
-    to {
+    50%, 100% {
         background: #f0f7f3;
         border-color: #c8e6c9;
         box-shadow: 0 0 0 0 rgba(249, 115, 22, 0);
     }
 }
 .doc-link.qr-pulse {
-    animation: qr-doc-pulse .5s steps(1, end) infinite alternate;
+    animation: qr-doc-pulse 1s step-end infinite;
 }
 
 /* Steps list */
