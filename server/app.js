@@ -291,11 +291,40 @@ app.use((req, res, next) => {
     if (!sectionId) return next();
     
     auth(false)(req, res, () => {
-        if (!req.user) return res.redirect('/index.html?need_login=1');
+        if (!req.user) {
+            // Запоминаем, куда человек шёл: после входа вернём его на эту страницу
+            const next = encodeURIComponent(req.originalUrl);
+            return res.redirect(`/index.html?need_login=1&next=${next}`);
+        }
         if (!canAccess(req.user, sectionId)) {
             return res.status(403).sendFile(path.join(PUBLIC_DIR, 'no-access.html'));
         }
         next();
+    });
+});
+
+// === Короткие ссылки для QR: /o/3.1.11 → страница операции ===
+// QR-код ведёт на сайт, а не на Яндекс.Диск: доступ только после входа,
+// права на раздел проверяются на сервере, работает журнал ознакомлений.
+app.get('/o/:id', (req, res) => {
+    const id = String(req.params.id || '').replace(/\.html$/i, '');
+    const op = OP_MAP[id];
+    if (!op) {
+        return res.status(404).sendFile(path.join(PUBLIC_DIR, 'no-access.html'));
+    }
+
+    auth(false)(req, res, () => {
+        if (!req.user) {
+            const next = encodeURIComponent('/o/' + id);
+            return res.redirect(`/index.html?need_login=1&next=${next}`);
+        }
+        if (!canAccess(req.user, op.section)) {
+            return res.status(403).sendFile(path.join(PUBLIC_DIR, 'no-access.html'));
+        }
+        if (op.status === 'draft' && req.user.role !== 'admin') {
+            return res.status(404).sendFile(path.join(PUBLIC_DIR, 'no-access.html'));
+        }
+        return res.redirect(302, `/pages/operations/${encodeURIComponent(id)}.html`);
     });
 });
 

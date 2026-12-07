@@ -100,6 +100,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const errorText = document.getElementById('errorText');
     const toggleBtn = document.getElementById('togglePassword');
     const passwordInput = document.getElementById('password');
+
+    // Куда вернуть после входа: сервер кладёт next=/o/3.1.11 при переходе по QR.
+    // Берём только внутренние пути, чтобы ссылка не увела на чужой сайт.
+    function loginTarget() {
+        const raw = new URLSearchParams(window.location.search).get('next');
+        if (!raw) return 'dashboard.html';
+        if (!/^\/(?![\/\\])/.test(raw) || raw.includes('\\')) return 'dashboard.html';
+        if (raw.startsWith('/index.html')) return 'dashboard.html';
+        return raw;
+    }
     
 // Проверяем не только наличие сессии в браузере, но и её валидность на сервере
 if (isAuthenticated()) {
@@ -107,8 +117,8 @@ if (isAuthenticated()) {
         .then(res => res.json())
         .then(data => {
             if (data.user) {
-                // Сессия валидна — пускаем на дашборд
-                window.location.href = 'dashboard.html';
+                // Сессия валидна — пускаем туда, куда шли (или на дашборд)
+                window.location.href = loginTarget();
             } else {
                 // Сессия невалидна (пользователь был выкинут) — очищаем и остаемся на логине
                 sessionStorage.removeItem(SESSION_KEY);
@@ -172,7 +182,7 @@ if (isAuthenticated()) {
                 btn.classList.add('success');
                 btn.querySelector('span').textContent = 'Вход выполнен!';
                 setTimeout(() => {
-                    window.location.href = 'dashboard.html';
+                    window.location.href = loginTarget();
                 }, 800);
             } else {
                 // ОБРАБОТКА ОШИБОК
