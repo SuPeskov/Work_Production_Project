@@ -303,19 +303,24 @@ app.use((req, res, next) => {
     });
 });
 
-// === Короткие ссылки для QR: /o/3.1.11 → страница операции ===
+// === Короткие ссылки для QR: /o/3.1.11 или /o/3.4.1/2 → страница операции ===
 // QR-код ведёт на сайт, а не на Яндекс.Диск: доступ только после входа,
 // права на раздел проверяются на сервере, работает журнал ознакомлений.
-app.get('/o/:id', (req, res) => {
+// Второй параметр — номер карточки техкарты на странице: по нему страница
+// подсвечивает нужный документ (см. public/js/qr-focus.js).
+app.get('/o/:id/:doc?', (req, res) => {
     const id = String(req.params.id || '').replace(/\.html$/i, '');
     const op = OP_MAP[id];
     if (!op) {
         return res.status(404).sendFile(path.join(PUBLIC_DIR, 'no-access.html'));
     }
 
+    const docNumber = parseInt(req.params.doc, 10);
+    const doc = (Number.isInteger(docNumber) && docNumber >= 1 && docNumber <= 9) ? docNumber : null;
+
     auth(false)(req, res, () => {
         if (!req.user) {
-            const next = encodeURIComponent('/o/' + id);
+            const next = encodeURIComponent('/o/' + id + (doc ? '/' + doc : ''));
             return res.redirect(`/index.html?need_login=1&next=${next}`);
         }
         if (!canAccess(req.user, op.section)) {
@@ -324,7 +329,8 @@ app.get('/o/:id', (req, res) => {
         if (op.status === 'draft' && req.user.role !== 'admin') {
             return res.status(404).sendFile(path.join(PUBLIC_DIR, 'no-access.html'));
         }
-        return res.redirect(302, `/pages/operations/${encodeURIComponent(id)}.html`);
+        const tail = doc ? `?from=qr&doc=${doc}` : '?from=qr';
+        return res.redirect(302, `/pages/operations/${encodeURIComponent(id)}.html${tail}`);
     });
 });
 
