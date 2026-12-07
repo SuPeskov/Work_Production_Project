@@ -69,21 +69,6 @@
             }
 
             var variants = {
-                // Под логином вошли в другом месте — старая сессия больше не действует
-                replaced: {
-                    icon: '⚠️',
-                    title: 'Внимание!',
-                    accent: '#dc2626',
-                    soft: '#fef2f2',
-                    titleColor: '#991b1b',
-                    textColor: '#7f1d1d',
-                    message: function (name) {
-                        var who = name
-                            ? 'Под логином <strong>' + esc(name) + '</strong> выполнен вход в другом месте — на другом устройстве или в другой вкладке.'
-                            : 'Под вашим логином выполнен вход в другом месте — на другом устройстве или в другой вкладке.';
-                        return who + '<br>Если это были не вы, немедленно сообщите администратору.';
-                    }
-                },
                 // Истёк срок действия токена (12 часов)
                 expired: {
                     icon: '⏳',
@@ -136,7 +121,10 @@
                 }
             };
 
-            var view = variants[reason] || variants.default;
+            // Отдельного окна про «повторный вход» нет: второй человек под тем же
+            // логином войти не может, а после простоя сессия просто завершается.
+            var aliases = { replaced: 'ended', invalid_token: 'default' };
+            var view = variants[reason] || variants[aliases[reason]] || variants.default;
 
             document.body.setAttribute('data-reason', reason);
             document.documentElement.style.setProperty('--accent', view.accent);

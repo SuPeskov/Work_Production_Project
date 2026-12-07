@@ -128,8 +128,13 @@ function sessionStatus(req) {
     ).get(payload.uid);
 
     if (!rec || rec.active !== 1) return { user: null, reason: 'deleted', username: rec ? rec.username : null };
-    if (rec.session_token !== payload.st) return { user: null, reason: 'replaced', username: rec.username };
+
+    // Сначала проверяем флаг: после очистки простоя, выхода или кика session_token
+    // уже NULL, и сравнение с токеном дало бы ложное «replaced» (новый вход).
     if (!rec.is_active_session) return { user: null, reason: 'ended', username: rec.username };
+    if (!rec.session_token || rec.session_token !== payload.st) {
+        return { user: null, reason: 'replaced', username: rec.username };
+    }
 
     return { user: rec, reason: null, username: rec.username };
 }
