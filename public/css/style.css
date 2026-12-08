@@ -3824,3 +3824,49 @@ mark.search-highlight.first-match {
     animation: none !important;
     background-color: #fde047 !important; /* Можно сделать чуть темнее для первого совпадения, или оставить таким же */
 }
+/* Таблица стандартов (раздел 7.2) */
+.spec-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius-sm);
+}
+.spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 14px;
+    min-width: 760px;
+}
+.spec-table th:nth-child(1), .spec-table td:nth-child(1) { width: 54px; }
+.spec-table th:nth-child(2), .spec-table td:nth-child(2) { width: 27%; }
+.spec-table th:nth-child(3), .spec-table td:nth-child(3) { width: 13%; }
+.spec-table th:nth-child(4), .spec-table td:nth-child(4) { width: 11%; }
+.spec-table th:nth-child(5), .spec-table td:nth-child(5) { width: 17%; }
+.spec-table th:nth-child(6), .spec-table td:nth-child(6) { width: 24%; }
+.spec-table th,
+.spec-table td {
+    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #e2e8f0;
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+}
+.spec-table th:last-child,
+.spec-table td:last-child { border-right: none; }
+.spec-table thead th {
+    background: #f0f7f3;
+    color: var(--primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.spec-table tbody tr:last-child td { border-bottom: none; }
+.spec-table tbody tr:nth-child(even) td { background: #f8fafc; }
+.spec-table .group-row td {
+    background: #e0f2e9;
+    color: var(--primary);
+    font-weight: 600;
+    letter-spacing: .02em;
+}
+.spec-table td.num { text-align: center; width: 52px; color: #64748b; }
+.spec-table td.dash { color: #94a3b8; }
+.spec-table td.comment { color: #64748b; font-size: 13px; }
