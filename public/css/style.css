@@ -3837,12 +3837,6 @@ mark.search-highlight.first-match {
     font-size: 14px;
     min-width: 760px;
 }
-.spec-table th:nth-child(1), .spec-table td:nth-child(1) { width: 54px; }
-.spec-table th:nth-child(2), .spec-table td:nth-child(2) { width: 27%; }
-.spec-table th:nth-child(3), .spec-table td:nth-child(3) { width: 13%; }
-.spec-table th:nth-child(4), .spec-table td:nth-child(4) { width: 11%; }
-.spec-table th:nth-child(5), .spec-table td:nth-child(5) { width: 17%; }
-.spec-table th:nth-child(6), .spec-table td:nth-child(6) { width: 24%; }
 .spec-table th,
 .spec-table td {
     border-bottom: 1px solid #e2e8f0;
@@ -3857,7 +3851,10 @@ mark.search-highlight.first-match {
     background: #f0f7f3;
     color: var(--primary);
     font-weight: 600;
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.25;
+    vertical-align: middle;
+    text-align: center;
 }
 .spec-table tbody tr:last-child td { border-bottom: none; }
 .spec-table tbody tr:nth-child(even) td { background: #f8fafc; }
