@@ -3832,7 +3832,8 @@ mark.search-highlight.first-match {
 }
 .spec-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     table-layout: fixed;
     font-size: 14px;
     min-width: 760px;
@@ -3863,6 +3864,20 @@ mark.search-highlight.first-match {
     color: var(--primary);
     font-weight: 600;
     letter-spacing: .02em;
+}
+/* Шапка таблицы закрепляется под верхней панелью сайта (64px) */
+.spec-table thead {
+    position: sticky;
+    top: 64px;
+    z-index: 20;
+    background: #f0f7f3;
+}
+.spec-table thead th {
+    background: #f0f7f3;
+    box-shadow: 0 1px 0 #d7e6dc;
+}
+@media (min-width: 900px) {
+    .spec-table-wrap { overflow-x: visible; }
 }
 .spec-table td.num { text-align: center; width: 52px; color: #64748b; }
 .spec-table td.dash { color: #94a3b8; }
