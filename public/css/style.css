@@ -2724,6 +2724,52 @@ h1, h2, h3, h4, h5, h6 {
     font-weight: 600;
 }
 
+/* Чек-бокс «отметка в ОТК»: тёмная плашка, при отметке — ярко-зелёная */
+.checklist-item.quality-note-check {
+    align-items: center;
+    padding: 16px 20px;
+    background: rgba(30, 30, 30, 0.85);
+    border: 2px solid rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    margin-top: 16px;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+.checklist-item.quality-note-check .check-text {
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+.checklist-item.quality-note-check .checkmark {
+    border-color: #fbbf24;
+    background: transparent;
+    margin-top: 0;
+}
+.checklist-item.quality-note-check .quality-note-icon {
+    display: flex;
+    flex-shrink: 0;
+    color: #fbbf24;
+}
+.checklist-item.quality-note-check input[type="checkbox"]:checked + .checkmark {
+    background: #ffffff;
+    border-color: #ffffff;
+}
+.checklist-item.quality-note-check input[type="checkbox"]:checked + .checkmark::after {
+    border-color: #16a34a;
+}
+.checklist-item.quality-note-check:has(input[type="checkbox"]:checked) {
+    background: #22c55e;
+    border-color: #16a34a;
+}
+.checklist-item.quality-note-check:has(input[type="checkbox"]:checked) .check-text {
+    color: #052e16;
+}
+.checklist-item.quality-note-check:has(input[type="checkbox"]:checked) .quality-note-icon,
+.checklist-item.quality-note-check:has(input[type="checkbox"]:checked) .checkmark {
+    color: #052e16;
+    border-color: #052e16;
+}
+
 /* Анимация при завершении */
 @keyframes checklistComplete {
     0% { transform: scale(1); }
