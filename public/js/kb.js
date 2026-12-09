@@ -23,7 +23,7 @@ const KB_SECTIONS = [
     { id: 'module',      num: '03', title: 'Сборка модуля',    img: 'assets/images/icons/section-3-module.svg', desc: 'Сборка каркаса, кровельные работы, внутренний контур, инженерные системы', page: 'pages/module.html' },
     { id: 'options',     num: '04', title: 'Сборка опций',     img: 'assets/images/icons/section-4-options.svg', desc: 'Террасы, веранды, навесы и крыльца — дополнительные конструкции к модулю', page: 'pages/options.html' },
     { id: 'installation',num: '05', title: 'Монтаж',           img: 'assets/images/icons/section-5-installation.svg', desc: 'Доставка, установка и стыковка модулей на фундаменте заказчика', page: 'pages/installation.html' },
-    { id: 'service',     num: '06', title: 'Сервис',           img: 'assets/images/icons/section-6-service.svg', desc: 'Сезонное обслуживание, гарантийный ремонт и диагностика систем', page: 'pages/service.html' },
+    { id: 'service',     num: '06', title: 'Сервис',           img: 'assets/images/icons/section-6-service.svg', desc: 'Работы для заказчика, монтаж и обслуживание', page: 'pages/service.html' },
     { id: 'standards',   num: '07', title: 'Стандарты',        img: 'assets/images/icons/section-7-standards.svg', desc: 'Стандарты, регламенты, руководства', page: 'pages/standards.html' }
 ];
 
@@ -280,9 +280,9 @@ const KB_OPERATIONS = [
     version: 1, status: 'draft',   url: 'pages/operations/5.1.14.html' },
     { id: '5.1.15', section: 'installation', title: 'ИР. Отопление',
     version: 1, status: 'draft',   url: 'pages/operations/5.1.15.html' },
-    // Подраздел 5.3
-    { id: '5.3.1',  section: 'installation', title: 'Монтаж кондиционера в домах линейки Скаут',
-    version: 1, status: 'ready',   url: 'pages/operations/5.3.1.html' },
+    // Подраздел 6.1
+    { id: '6.1.1',  section: 'service', title: 'Монтаж кондиционера',
+    version: 1, status: 'ready',   url: 'pages/operations/6.1.1.html' },
     // Подраздел 7.2
     { id: '7.2.1',  section: 'standards', title: 'Правила отверстий и пазов',
     version: 1, status: 'ready',   url: 'pages/operations/7.2.1.html' },
