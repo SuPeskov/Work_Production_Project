@@ -282,7 +282,7 @@ const KB_OPERATIONS = [
     version: 1, status: 'draft',   url: 'pages/operations/5.1.15.html' },
     // Подраздел 5.3
     { id: '5.3.1',  section: 'installation', title: 'Монтаж кондиционера в домах линейки Скаут',
-    version: 1, status: 'draft',   url: 'pages/operations/5.3.1.html' },
+    version: 1, status: 'ready',   url: 'pages/operations/5.3.1.html' },
     // Подраздел 7.2
     { id: '7.2.1',  section: 'standards', title: 'Правила отверстий и пазов',
     version: 1, status: 'ready',   url: 'pages/operations/7.2.1.html' },
