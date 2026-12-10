@@ -135,7 +135,7 @@ const KB_OPERATIONS = [
     { id: '3.3.4',  section: 'module', title: 'Монтаж листового материала на стены',
     version: 1, status: 'ready',   url: 'pages/operations/3.3.4.html' },
     { id: '3.3.5',  section: 'module', title: 'Монтаж отделочной доски на стены',
-    version: 1, status: 'draft',   url: 'pages/operations/3.3.5.html' },
+    version: 1, status: 'ready',   url: 'pages/operations/3.3.5.html' },
     { id: '3.3.6',  section: 'module', title: 'Монтаж контрбруса на потолок',
     version: 1, status: 'draft',   url: 'pages/operations/3.3.6.html' },
     { id: '3.3.7',  section: 'module', title: 'Монтаж отделочной доски на потолок',
