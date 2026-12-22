@@ -645,15 +645,15 @@
 
         if (grouped.section.length > 0) {
             html += '<div class="search-group-label">Разделы</div>';
-            html += grouped.section.slice(0, 3).map(renderItem).join('');
+            html += grouped.section.map(renderItem).join('');
         }
         if (grouped.subsection.length > 0) {
             html += '<div class="search-group-label">Подразделы</div>';
-            html += grouped.subsection.slice(0, 5).map(renderItem).join('');
+            html += grouped.subsection.map(renderItem).join('');
         }
         if (grouped.operation.length > 0) {
             html += '<div class="search-group-label">Операции</div>';
-            html += grouped.operation.slice(0, 7).map(renderItem).join('');
+            html += grouped.operation.map(renderItem).join('');
         }
 
         dropdown.innerHTML = html;
