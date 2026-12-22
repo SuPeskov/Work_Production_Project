@@ -3,8 +3,8 @@
  *
  * 1. На всех страницах с #searchResults работает компактный выпадающий список.
  * 2. На странице результатов (#searchResultsContainer) строится дерево:
- *      раздел (страница) → операция → фразы из трёх слов.
- *    В каждой фразе слово, совпавшее с запросом, стоит в середине и выделено фоном.
+ *      раздел (страница) → операция → предложения, в которых есть совпадение.
+ *    Слова, совпавшие с запросом, выделены фоном.
  */
 
 (function (root) {
@@ -214,9 +214,8 @@
     }
 
     /**
-     * Возвращает фразы из трёх слов, в середине которых стоит совпадение.
-     * Если совпадение оказалось в самом начале/конце текста, фраза всё равно
-     * составляется из трёх слов, чтобы место было видно.
+     * Возвращает предложения, в которых есть совпадение, с подсветкой
+     * слов запроса. Предложение показываем целиком, а не окном из трёх слов.
      */
     function extractPhrasesFromDocument(doc, query) {
         const terms = getQueryTerms(query);
@@ -225,8 +224,8 @@
 
         if (!terms.length || !text) return result;
 
-        // Делим текст на строки и предложения: фраза не должна перескакивать
-        // из заголовка в следующий абзац.
+        // Делим текст на строки и предложения: предложение не должно
+        // перескакивать из заголовка в следующий абзац.
         const segments = splitIntoSegments(text);
 
         const seen = new Set();
@@ -234,40 +233,29 @@
 
         segments.forEach(function (segment) {
             const tokens = tokenize(segment);
+            let firstMatchIndex = -1;
 
-            for (let i = 0; i < tokens.length; i++) {
-                if (!tokenMatches(tokens[i].word, terms)) continue;
-
+            tokens.forEach(function (token) {
+                if (!tokenMatches(token.word, terms)) return;
+                if (firstMatchIndex === -1) firstMatchIndex = result.count;
                 result.count++;
-                if (!collectPhrases) continue;
+            });
 
-                let phraseTokens;
-                if (i > 0 && i < tokens.length - 1) {
-                    phraseTokens = [tokens[i - 1], tokens[i], tokens[i + 1]];
-                } else if (tokens.length >= 3) {
-                    phraseTokens = i === 0
-                        ? [tokens[0], tokens[1], tokens[2]]
-                        : [tokens[i - 2], tokens[i - 1], tokens[i]];
-                } else {
-                    phraseTokens = tokens.slice();
-                }
+            if (firstMatchIndex === -1 || !collectPhrases) return;
 
-                const phraseText = phraseTokens.map(function (token) { return token.word; }).join(' ');
-                const key = normalizePhrase(phraseText);
-                if (!key || seen.has(key)) continue;
-                seen.add(key);
+            const key = normalizePhrase(segment);
+            if (!key || seen.has(key)) return;
+            seen.add(key);
 
-                result.phrases.push({
-                    text: phraseText,
-                    html: highlightText(phraseText, query),
-                    matchIndex: result.count - 1,
-                    isMiddle: phraseTokens.length === 3 && phraseTokens[1] === tokens[i]
-                });
+            result.phrases.push({
+                text: segment,
+                html: highlightText(segment, query),
+                matchIndex: firstMatchIndex
+            });
 
-                if (result.phrases.length >= MAX_PHRASES_PER_DOCUMENT) {
-                    // Совпадения продолжаем считать, но DOM не раздуваем.
-                    collectPhrases = false;
-                }
+            if (result.phrases.length >= MAX_PHRASES_PER_DOCUMENT) {
+                // Совпадения продолжаем считать, но DOM не раздуваем.
+                collectPhrases = false;
             }
         });
 
