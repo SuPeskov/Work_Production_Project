@@ -609,6 +609,12 @@
             operation: results.filter(function (result) { return result.type === 'operation'; })
         };
 
+        // Операции показываем по порядку номеров: 1.x.x → 7.x.x,
+        // а не по весу совпадения.
+        grouped.operation.sort(function (a, b) {
+            return compareOperationIds(a.id, b.id);
+        });
+
         const renderItem = function (result) {
             const typeInfo = TYPE_LABELS[result.type] || TYPE_LABELS.operation;
             const phrases = searchEngine.getPhrases(result, query);
