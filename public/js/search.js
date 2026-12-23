@@ -3,7 +3,7 @@
  *
  * 1. На всех страницах с #searchResults работает компактный выпадающий список.
  * 2. На странице результатов (#searchResultsContainer) строится дерево:
- *      раздел (страница) → операция → предложения, в которых есть совпадение.
+ *      раздел (страница) → операция → фрагменты по пять слов вокруг совпадения.
  *    Слова, совпавшие с запросом, выделены фоном.
  */
 
@@ -214,8 +214,8 @@
     }
 
     /**
-     * Возвращает предложения, в которых есть совпадение, с подсветкой
-     * слов запроса. Предложение показываем целиком, а не окном из трёх слов.
+     * Возвращает фрагменты по пять слов: два слова до совпадения, совпадение
+     * и два слова после. На каждое совпадение — свой фрагмент.
      */
     function extractPhrasesFromDocument(doc, query) {
         const terms = getQueryTerms(query);
@@ -224,7 +224,7 @@
 
         if (!terms.length || !text) return result;
 
-        // Делим текст на строки и предложения: предложение не должно
+        // Делим текст на строки и предложения: фрагмент не должен
         // перескакивать из заголовка в следующий абзац.
         const segments = splitIntoSegments(text);
 
@@ -233,30 +233,32 @@
 
         segments.forEach(function (segment) {
             const tokens = tokenize(segment);
-            let firstMatchIndex = -1;
 
-            tokens.forEach(function (token) {
+            tokens.forEach(function (token, index) {
                 if (!tokenMatches(token.word, terms)) return;
-                if (firstMatchIndex === -1) firstMatchIndex = result.count;
+
+                const matchIndex = result.count;
                 result.count++;
+                if (!collectPhrases) return;
+
+                const start = Math.max(0, index - 2);
+                const end = Math.min(tokens.length, index + 3);
+                const snippet = segment.slice(tokens[start].start, tokens[end - 1].end);
+                const key = normalizePhrase(snippet);
+                if (!key || seen.has(key)) return;
+                seen.add(key);
+
+                result.phrases.push({
+                    text: snippet,
+                    html: highlightText(snippet, query),
+                    matchIndex: matchIndex
+                });
+
+                if (result.phrases.length >= MAX_PHRASES_PER_DOCUMENT) {
+                    // Совпадения продолжаем считать, но DOM не раздуваем.
+                    collectPhrases = false;
+                }
             });
-
-            if (firstMatchIndex === -1 || !collectPhrases) return;
-
-            const key = normalizePhrase(segment);
-            if (!key || seen.has(key)) return;
-            seen.add(key);
-
-            result.phrases.push({
-                text: segment,
-                html: highlightText(segment, query),
-                matchIndex: firstMatchIndex
-            });
-
-            if (result.phrases.length >= MAX_PHRASES_PER_DOCUMENT) {
-                // Совпадения продолжаем считать, но DOM не раздуваем.
-                collectPhrases = false;
-            }
         });
 
         return result;
@@ -619,6 +621,7 @@
             const typeInfo = TYPE_LABELS[result.type] || TYPE_LABELS.operation;
             const phrases = searchEngine.getPhrases(result, query);
             const firstPhrase = phrases.phrases[0];
+            const excerptHtml = phrases.phrases.map(function (phrase) { return phrase.html; }).join(' … ');
             const url = buildUrl(result, query, firstPhrase ? firstPhrase.matchIndex : undefined);
 
             return (
@@ -628,8 +631,8 @@
                         (result.number ? '<span class="search-result-number">' + escapeHtml(result.number) + '</span>' : '') +
                         '<h3 class="search-result-title">' + highlightText(result.title, query) + '</h3>' +
                     '</div>' +
-                    (firstPhrase
-                        ? '<div class="search-result-excerpt">' + firstPhrase.html + '</div>'
+                    (excerptHtml
+                        ? '<div class="search-result-excerpt">' + excerptHtml + '</div>'
                         : '') +
                 '</a>'
             );
@@ -1045,7 +1048,7 @@
         const href = baseUrl === '#' ? '#' : addMatchToUrl(baseUrl, phrase.matchIndex);
 
         return '<a class="search-phrase' + (hidden ? ' is-hidden' : '') + '" data-extra="' + (hidden ? 'true' : 'false') + '" href="' + escapeHtml(href) + '">' +
-            '<span class="search-phrase-text">' + phrase.html + '</span>' +
+            '<span class="search-phrase-text search-snippet-text">' + phrase.html + '</span>' +
             '<span class="search-phrase-arrow" aria-hidden="true">→</span>' +
         '</a>';
     }

@@ -1586,6 +1586,7 @@ h1, h2, h3, h4, h5, h6 {
 .search-result-excerpt {
     font-family: 'Inter', sans-serif;
     font-size: 0.85rem;
+    font-style: italic;
     color: var(--text-secondary);
     line-height: 1.5;
     margin: 0 0 8px 0;
@@ -2161,6 +2162,10 @@ h1, h2, h3, h4, h5, h6 {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+.search-snippet-text {
+    font-style: italic;
 }
 
 .search-phrase-arrow {
